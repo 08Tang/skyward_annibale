@@ -184,4 +184,106 @@ class SkywardSettingsDecodeTest {
     fun thermalLimitDefaultMatchesTheRecovery() {
         assertEquals(45, SkywardSettings().thermalLimit)
     }
+
+    /**
+     * 这台机器上的真实配置。
+     *
+     * 逐字段对一遍：字段名写错时 serde 不报错，只是悄悄用默认值，界面就会
+     * 显示 45 度、2 分钟这些不是用户设的东西。
+     */
+    @Test
+    fun readsTheRealFileOnAnnibale() {
+        val file = """
+            {
+              "language": "zh-Hans",
+              "spoken": "zh-Hans",
+              "dark": false,
+              "brightness": 0.14069021,
+              "screen_off": 15,
+              "follow_system_time_zone": true,
+              "time_zone": "Asia/Shanghai",
+              "system_time_zone": null,
+              "vibrate": true,
+              "vibration": 0.39777744,
+              "file_transfer": false,
+              "charge_mode": "fastest",
+              "thermal_guard": true,
+              "thermal_limit": 46,
+              "install": {
+                "check_signature": false,
+                "keep_recovery": true
+              },
+              "backup": {
+                "parts": [
+                  "modem"
+                ],
+                "to": "storage",
+                "compress": false,
+                "verify": true
+              },
+              "logs": {
+                "kinds": [
+                  "recovery",
+                  "kernel"
+                ],
+                "to": "temporary"
+              }
+            }
+        """.trimIndent()
+        val s = decode(file)
+
+        assertEquals("zh-Hans", s.language)
+        assertEquals("zh-Hans", s.spoken)
+        assertEquals(false, s.dark)
+        assertEquals(0.14069021f, s.brightness, 1e-7f)
+        assertEquals(15L, s.screenOff)
+        assertEquals(true, s.followSystemTimeZone)
+        assertEquals("Asia/Shanghai", s.timeZone)
+        assertEquals(null, s.systemTimeZone)
+        assertEquals(true, s.vibrate)
+        assertEquals(0.39777744f, s.vibration, 1e-7f)
+        assertEquals(false, s.fileTransfer)
+        assertEquals("fastest", s.chargeMode)
+        assertEquals(true, s.thermalGuard)
+        assertEquals(46, s.thermalLimit)
+        assertEquals(false, s.install.checkSignature)
+        assertEquals(true, s.install.keepRecovery)
+        assertEquals(listOf("modem"), s.backup.parts)
+        assertEquals("storage", s.backup.to)
+        assertEquals(false, s.backup.compress)
+        assertEquals(true, s.backup.verify)
+        assertEquals(listOf("recovery", "kernel"), s.logs.kinds)
+        assertEquals("temporary", s.logs.to)
+        // 文件里没有这一项，用 recovery 的默认值。
+        assertEquals("none", s.autoRoot)
+    }
+
+    /** 语言存的是 locale 名，不是序号；null 是跟随系统。 */
+    @Test
+    fun languageIsALocaleOrNothing() {
+        assertEquals(null, decode("{}").language)
+        assertEquals("zh-Hant", decode("""{"language":"zh-Hant"}""").language)
+        assertEquals("en", decode("""{"language":"en"}""").language)
+    }
+
+    /**
+     * 写回去的键名必须是 Rust 那边认的。
+     *
+     * 这一条是给手滑改名用的：改名之后 serde 不报错，只是读不到，界面上
+     * 就是一堆默认值。
+     */
+    @Test
+    fun writesTheNamesTheRustSideReadsForTheNewFields() {
+        val json = SkywardSettings.json.encodeToString(
+            SkywardSettings.serializer(),
+            SkywardSettings(),
+        )
+        for (key in listOf(
+            "\"language\"", "\"file_transfer\"", "\"vibrate\"", "\"vibration\"",
+            "\"auto_root\"", "\"screen_off\"", "\"thermal_limit\"", "\"charge_mode\"",
+            "\"wlan_static\"", "\"follow_system_time_zone\"",
+        )) {
+            assertTrue("缺少键 $key：$json", json.contains(key))
+        }
+    }
 }

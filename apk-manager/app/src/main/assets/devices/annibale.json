@@ -11,10 +11,12 @@
     "thermal_guard",
     "brightness",
     "screen_off",
+    "language",
     "vibration",
     "file_transfer",
     "time_zone",
     "wlan_static",
+    "auto_root",
     "install",
     "backup",
     "logs"

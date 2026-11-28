@@ -1,5 +1,10 @@
 package com.tkexig.skyward.ui.screen.skyward
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,6 +20,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Slider
+import kotlin.math.roundToInt
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -49,8 +56,6 @@ fun SkywardScreenMaterial(
     actions: SkywardActions,
 ) {
     val scrollState = rememberScrollState()
-    var importText by remember { mutableStateOf("") }
-    var showImport by remember { mutableStateOf(false) }
     var showWlan by remember { mutableStateOf(false) }
 
     Column(
@@ -163,13 +168,13 @@ fun SkywardScreenMaterial(
                 )
             }
             item {
-                StepperItem(
+                // 亮度是连续量，用滑块。值直接存 0..1 的浮点，和文件里的
+                // brightness 一致，不做百分数换算。
+                SliderItem(
                     title = "亮度",
-                    value = (settings.brightness * 100).toInt(),
-                    unit = "%",
-                    range = 10..100,
-                    step = 5,
-                    onChange = { v -> actions.onEdit { it.copy(brightness = v / 100f) } },
+                    value = settings.brightness,
+                    range = 0.1f..1f,
+                    onChange = { v -> actions.onEdit { it.copy(brightness = v) } },
                 )
             }
             item {
@@ -204,6 +209,57 @@ fun SkywardScreenMaterial(
                     }
                 }
             }
+            if (has(Feature.FileTransfer)) {
+                item {
+                    SegmentedSwitchItem(
+                        title = "MTP",
+                        summary = "插上电脑时把内部存储给它",
+                        checked = settings.fileTransfer,
+                        onCheckedChange = { on -> actions.onEdit { it.copy(fileTransfer = on) } },
+                    )
+                }
+            }
+            if (has(Feature.Vibration)) {
+                item {
+                    SegmentedSwitchItem(
+                        title = "振动",
+                        summary = "按键时振动",
+                        checked = settings.vibrate,
+                        onCheckedChange = { on -> actions.onEdit { it.copy(vibrate = on) } },
+                    )
+                }
+            }
+            if (settings.vibrate && has(Feature.Vibration)) {
+                item {
+                    SliderItem(
+                        title = "振动强度",
+                        value = settings.vibration,
+                        range = 0f..1f,
+                        onChange = { v -> actions.onEdit { it.copy(vibration = v) } },
+                    )
+                }
+            }
+        }
+
+        // ---- 语言 ----
+        if (has(Feature.Language)) SegmentedColumn(title = "语言") {
+            item {
+                // 只有三种，照 build.rs 里 Lang::ALL 的顺序；null 是跟随系统。
+                val options = listOf(
+                    null to "跟随系统",
+                    "zh-Hans" to "简体中文",
+                    "zh-Hant" to "繁體中文",
+                    "en" to "English",
+                )
+                val at = options.indexOfFirst { it.first == settings.language }.coerceAtLeast(0)
+                SegmentedDropdownItem(
+                    title = "语言",
+                    summary = options[at].second,
+                    items = options.map { it.second },
+                    selectedIndex = at,
+                    onItemSelected = { actions.onEdit { it.copy(language = options[it].first) } },
+                )
+            }
         }
 
         // ---- 时间 ----
@@ -223,6 +279,79 @@ fun SkywardScreenMaterial(
                         supportingContent = { Text(settings.timeZone.ifBlank { "—" }) },
                     )
                 }
+            }
+        }
+
+        // ---- Root ----
+        if (has(Feature.AutoRoot)) SegmentedColumn(title = "Root") {
+            item {
+                // 三个值照 prefs.rs 的 AutoRoot::name()。
+                val roots = listOf("none" to "不自动", "kernelsu" to "KernelSU", "magisk" to "Magisk")
+                val at = roots.indexOfFirst { it.first == settings.autoRoot }.coerceAtLeast(0)
+                SegmentedDropdownItem(
+                    title = "自动 Root",
+                    summary = roots[at].second,
+                    items = roots.map { it.second },
+                    selectedIndex = at,
+                    onItemSelected = { actions.onEdit { it.copy(autoRoot = roots[it].first) } },
+                )
+            }
+            if (has(Feature.Install)) {
+                item {
+                    SegmentedSwitchItem(
+                        title = "校验签名",
+                        summary = "安装时检查刷入包的签名",
+                        checked = settings.install.checkSignature,
+                        onCheckedChange = { on ->
+                            actions.onEdit { it.copy(install = it.install.copy(checkSignature = on)) }
+                        },
+                    )
+                }
+                item {
+                    SegmentedSwitchItem(
+                        title = "保留 Recovery",
+                        summary = "刷入后不覆盖原有的 recovery",
+                        checked = settings.install.keepRecovery,
+                        onCheckedChange = { on ->
+                            actions.onEdit { it.copy(install = it.install.copy(keepRecovery = on)) }
+                        },
+                    )
+                }
+            }
+        }
+
+        // ---- 日志 ----
+        if (has(Feature.Logs)) SegmentedColumn(title = "日志") {
+            item {
+                val places = listOf("temporary" to "临时目录", "storage" to "内部存储")
+                val at = places.indexOfFirst { it.first == settings.logs.to }.coerceAtLeast(0)
+                SegmentedDropdownItem(
+                    title = "日志存放",
+                    summary = places[at].second,
+                    items = places.map { it.second },
+                    selectedIndex = at,
+                    onItemSelected = { actions.onEdit { it.copy(logs = it.logs.copy(to = places[it].first)) } },
+                )
+            }
+            item {
+                SegmentedSwitchItem(
+                    title = "Recovery 日志",
+                    summary = "收 recovery 自己的日志",
+                    checked = "recovery" in settings.logs.kinds,
+                    onCheckedChange = { on ->
+                        actions.onEdit { it.copy(logs = it.logs.copy(kinds = it.logs.kinds.toggle("recovery", on))) }
+                    },
+                )
+            }
+            item {
+                SegmentedSwitchItem(
+                    title = "内核日志",
+                    summary = "收 dmesg",
+                    checked = "kernel" in settings.logs.kinds,
+                    onCheckedChange = { on ->
+                        actions.onEdit { it.copy(logs = it.logs.copy(kinds = it.logs.kinds.toggle("kernel", on))) }
+                    },
+                )
             }
         }
 
@@ -252,55 +381,61 @@ fun SkywardScreenMaterial(
                     )
                 }
             }
-            if (showWlan) {
-                item { WlanStaticEditor(initial = wlan, onApply = { v ->
-                    actions.onEdit { it.copy(wlanStatic = v) }
-                    showWlan = false
-                }) }
+            item {
+                // 展开/收起用动画：直接出现的话下面一整块会「跳」一下。
+                AnimatedVisibility(
+                    visible = showWlan,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut(),
+                ) {
+                    WlanStaticEditor(initial = wlan, onApply = { v ->
+                        actions.onEdit { it.copy(wlanStatic = v) }
+                        showWlan = false
+                    })
+                }
             }
         }
 
         // ---- 备份 ----
         if (has(Feature.Backup)) SegmentedColumn(title = "配置备份") {
             item {
-                SegmentedListItem(
-                    headlineContent = {
-                        Text(if (state.exists) SkywardConfig.FILE else "还没有配置文件")
-                    },
-                    supportingContent = {
-                        Text(if (state.exists) "配置文件在这个路径" else "保存一次就会创建")
-                    },
+                val parts = listOf("boot", "system", "data", "media", "modem")
+                val places = listOf("storage" to "内部存储", "usb_drive" to "U 盘")
+                val at = places.indexOfFirst { it.first == settings.backup.to }.coerceAtLeast(0)
+                SegmentedDropdownItem(
+                    title = "备份到",
+                    summary = places[at].second,
+                    items = places.map { it.second },
+                    selectedIndex = at,
+                    onItemSelected = { actions.onEdit { it.copy(backup = it.backup.copy(to = places[it].first)) } },
+                )
+            }
+            parts.forEach { part ->
+                item {
+                    SegmentedSwitchItem(
+                        title = part,
+                        checked = part in settings.backup.parts,
+                        onCheckedChange = { on ->
+                            actions.onEdit { it.copy(backup = it.backup.copy(parts = it.backup.parts.toggle(part, on))) }
+                        },
+                    )
+                }
+            }
+            item {
+                SegmentedSwitchItem(
+                    title = "压缩",
+                    summary = "备份时压缩镜像",
+                    checked = settings.backup.compress,
+                    onCheckedChange = { on -> actions.onEdit { it.copy(backup = it.backup.copy(compress = on)) } },
                 )
             }
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    OutlinedButton(onClick = actions.onRefresh, modifier = Modifier.weight(1f)) {
-                        Text("刷新")
-                    }
-                    OutlinedButton(
-                        onClick = { showImport = !showImport },
-                        modifier = Modifier.weight(1f),
-                    ) { Text(if (showImport) "收起导入" else "导入 JSON") }
-                }
-            }
-            if (showImport) {
-                item {
-                    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                        OutlinedTextField(
-                            value = importText,
-                            onValueChange = { importText = it },
-                            label = { Text("把导出的 JSON 贴在这里") },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Button(onClick = { actions.onStageImport(importText) }) {
-                            Text("读入")
-                        }
-                    }
-                }
+                SegmentedSwitchItem(
+                    title = "校验",
+                    summary = "备份后核对一遍",
+                    checked = settings.backup.verify,
+                    onCheckedChange = { on -> actions.onEdit { it.copy(backup = it.backup.copy(verify = on)) } },
+                )
             }
         }
 
@@ -328,6 +463,41 @@ private fun chargeModeLabel(mode: String): String = when (mode) {
     "fast" -> "快充"
     "fastest" -> "最快"
     else -> mode
+}
+
+/**
+ * 一条滑块。
+ *
+ * 拖的时候只动本地状态，松手才写回：每动一像素都写一次会让整页重组，
+ * 滑起来发涩。
+ */
+@Composable
+private fun SliderItem(
+    title: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    onChange: (Float) -> Unit,
+) {
+    var dragging by remember(value) { mutableStateOf(value) }
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(text = title, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = "${(dragging * 100).roundToInt()}%",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+            )
+        }
+        Slider(
+            value = dragging,
+            onValueChange = { dragging = it },
+            onValueChangeFinished = { onChange(dragging) },
+            valueRange = range,
+        )
+    }
 }
 
 @Composable

@@ -39,20 +39,29 @@ fun SkywardPager(
 
 @Composable
 private fun skywardActions(viewModel: SkywardViewModel) = SkywardActions(
-    onRefresh = viewModel::refresh,
     onSave = viewModel::save,
     onEdit = viewModel::edit,
     onSelectDevice = viewModel::selectDevice,
-    onStageImport = viewModel::stageImport,
     onDismissMessage = viewModel::clearMessage,
 )
 
 data class SkywardActions(
-    val onRefresh: () -> Unit,
     val onSave: () -> Unit,
     val onEdit: ((com.tkexig.skyward.data.skyward.SkywardSettings) -> com.tkexig.skyward.data.skyward.SkywardSettings) -> Unit,
-    val onStageImport: (String) -> Unit,
     val onDismissMessage: () -> Unit,
     /** 手动指定机型；null 表示回到按代号自动识别。 */
     val onSelectDevice: (com.tkexig.skyward.data.skyward.SkywardDevice?) -> Unit,
 )
+
+/**
+ * 在列表里加一项或去掉一项。
+ *
+ * 保持原来的顺序：`logs.kinds` 的顺序没有语义，但每次保存都重排一遍会让
+ * 文件在 diff 里显得一直在改。
+ */
+internal fun List<String>.toggle(item: String, on: Boolean): List<String> =
+    if (on) {
+        if (item in this) this else this + item
+    } else {
+        filterNot { it == item }
+    }

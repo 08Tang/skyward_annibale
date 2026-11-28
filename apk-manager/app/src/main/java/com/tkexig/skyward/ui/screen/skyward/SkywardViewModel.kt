@@ -33,7 +33,6 @@ data class SkywardUiState(
     val settings: SkywardSettings? = null,
     val error: String? = null,
     /** 刚导入但还没写回去的内容，用来先让用户看一眼再决定。 */
-    val pendingImport: String? = null,
     val message: String? = null,
     /** 这台机器是哪一个；认不出来就是 null。 */
     val device: SkywardDevice? = null,
@@ -157,19 +156,6 @@ class SkywardViewModel : ViewModel() {
         when {
             settings != null -> SkywardSettings.json.encodeToString(SkywardSettings.serializer(), settings)
             else -> SkywardConfig.exportJson().orEmpty()
-        }
-    }
-
-    /** 先解析，成功了才让用户确认写入——免得把一份读不懂的配置盖上去。 */
-    fun stageImport(text: String) {
-        val parsed = runCatching {
-            SkywardSettings.json.decodeFromString(SkywardSettings.serializer(), text)
-        }
-        _uiState.update { state ->
-            parsed.fold(
-                onSuccess = { state.copy(settings = it, pendingImport = text, message = "已读入，确认后写入", error = null) },
-                onFailure = { e -> state.copy(error = "这份 JSON 读不懂：${e.message}") },
-            )
         }
     }
 

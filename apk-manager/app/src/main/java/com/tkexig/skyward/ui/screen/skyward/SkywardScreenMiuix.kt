@@ -1,5 +1,10 @@
 package com.tkexig.skyward.ui.screen.skyward
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -17,12 +22,20 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Usb
+import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Brightness4
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.FlashOn
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.SettingsBackupRestore
+import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.BatteryFull
@@ -49,6 +62,8 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.basic.Slider
+import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -68,8 +83,6 @@ fun SkywardScreenMiuix(
 ) {
     val colorScheme = MiuixTheme.colorScheme
     val scrollState = rememberScrollState()
-    var importText by remember { mutableStateOf("") }
-    var showImport by remember { mutableStateOf(false) }
     var showWlan by remember { mutableStateOf(false) }
     var showTimeZone by remember { mutableStateOf(false) }
 
@@ -178,6 +191,14 @@ fun SkywardScreenMiuix(
                 }
             }
 
+            // ---- 语言 ----
+            if (has(Feature.Language)) AppCard {
+                LanguagePreference(
+                    current = settings.language,
+                    onChange = { actions.onEdit { it.copy(language = it) } },
+                )
+            }
+
             // ---- 显示 ----
             if (has(Feature.Brightness)) AppCard {
                 SwitchPreference(
@@ -187,18 +208,40 @@ fun SkywardScreenMiuix(
                     checked = settings.dark,
                     onCheckedChange = { on -> actions.onEdit { it.copy(dark = on) } },
                 )
-                StepperPreference(
-                    title = "亮度",
-                    value = (settings.brightness * 100).toInt(),
-                    unit = "%",
-                    range = 10..100,
-                    step = 5,
-                    onChange = { v -> actions.onEdit { it.copy(brightness = v / 100f) } },
+                BrightnessPreference(
+                    value = settings.brightness,
+                    onChange = { v -> actions.onEdit { it.copy(brightness = v) } },
                 )
                 ScreenOffPreference(
                     seconds = settings.screenOff,
                     onChange = { v -> actions.onEdit { it.copy(screenOff = v) } },
                 )
+                // file_transfer 就是 MTP：打开时插上电脑能在资源管理器里看到
+                // 内部存储。recovery 那边的开关也叫「文件传输」。
+                if (has(Feature.FileTransfer)) {
+                    SwitchPreference(
+                        title = "MTP",
+                        summary = "插上电脑时把内部存储给它",
+                        startAction = { PreferenceIcon(Icons.Rounded.Usb) },
+                        checked = settings.fileTransfer,
+                        onCheckedChange = { on -> actions.onEdit { it.copy(fileTransfer = on) } },
+                    )
+                }
+                if (has(Feature.Vibration)) {
+                    SwitchPreference(
+                        title = "振动",
+                        summary = "按键时振动",
+                        startAction = { PreferenceIcon(Icons.Rounded.Vibration) },
+                        checked = settings.vibrate,
+                        onCheckedChange = { on -> actions.onEdit { it.copy(vibrate = on) } },
+                    )
+                    if (settings.vibrate) {
+                        VibrationPreference(
+                            value = settings.vibration,
+                            onChange = { v -> actions.onEdit { it.copy(vibration = v) } },
+                        )
+                    }
+                }
             }
 
             // ---- 时间 ----
@@ -217,17 +260,94 @@ fun SkywardScreenMiuix(
                         icon = Icons.Rounded.Language,
                         onClick = { showTimeZone = !showTimeZone },
                     )
-                    if (showTimeZone) {
-                        Spacer(Modifier.height(8.dp))
-                        TimeZoneEditor(
-                            initial = settings.timeZone,
-                            onApply = { zone ->
-                                actions.onEdit { it.copy(timeZone = zone) }
-                                showTimeZone = false
-                            },
-                        )
+                    // 展开/收起用动画：直接出现的话，下面一整块内容会「跳」
+                    // 一下，手指还停在按钮上时看不出是哪一块变了。
+                    AnimatedVisibility(
+                        visible = showTimeZone,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut(),
+                    ) {
+                        Column {
+                            Spacer(Modifier.height(8.dp))
+                            TimeZoneEditor(
+                                initial = settings.timeZone,
+                                onApply = { zone ->
+                                    actions.onEdit { it.copy(timeZone = zone) }
+                                    showTimeZone = false
+                                },
+                            )
+                        }
                     }
                 }
+            }
+
+            // ---- Root ----
+            // 装完之后自动拿哪个 Root 去修补新槽。三个值照
+            // crates/skyward-ui/src/app/prefs.rs 的 AutoRoot::name()。
+            if (has(Feature.AutoRoot)) AppCard {
+                val roots = listOf("none" to "不自动", "kernelsu" to "KernelSU", "magisk" to "Magisk")
+                val at = roots.indexOfFirst { it.first == settings.autoRoot }.coerceAtLeast(0)
+                OverlayDropdownPreference(
+                    title = "自动 Root",
+                    summary = roots[at].second,
+                    startAction = { PreferenceIcon(Icons.Rounded.Security) },
+                    items = roots.map { it.second },
+                    selectedIndex = at,
+                    onSelectedIndexChange = { actions.onEdit { it.copy(autoRoot = roots[it].first) } },
+                )
+                if (has(Feature.Install)) {
+                    SwitchPreference(
+                        title = "校验签名",
+                        summary = "安装时检查刷入包的签名",
+                        startAction = { PreferenceIcon(Icons.Rounded.Verified) },
+                        checked = settings.install.checkSignature,
+                        onCheckedChange = { on ->
+                            actions.onEdit { it.copy(install = it.install.copy(checkSignature = on)) }
+                        },
+                    )
+                    SwitchPreference(
+                        title = "保留 Recovery",
+                        summary = "刷入后不覆盖原有的 recovery",
+                        startAction = { PreferenceIcon(Icons.Rounded.SettingsBackupRestore) },
+                        checked = settings.install.keepRecovery,
+                        onCheckedChange = { on ->
+                            actions.onEdit { it.copy(install = it.install.copy(keepRecovery = on)) }
+                        },
+                    )
+                }
+            }
+
+            // ---- 日志 ----
+            // 两种日志、两个存放处，取值照 settings.rs 的 LOGS 和 LOG_PLACES。
+            if (has(Feature.Logs)) AppCard {
+                val places = listOf("temporary" to "临时目录", "storage" to "内部存储")
+                val at = places.indexOfFirst { it.first == settings.logs.to }.coerceAtLeast(0)
+                OverlayDropdownPreference(
+                    title = "日志存放",
+                    summary = places[at].second,
+                    startAction = { PreferenceIcon(Icons.Rounded.Description) },
+                    items = places.map { it.second },
+                    selectedIndex = at,
+                    onSelectedIndexChange = { actions.onEdit { it.copy(logs = it.logs.copy(to = places[it].first)) } },
+                )
+                SwitchPreference(
+                    title = "Recovery 日志",
+                    summary = "收 recovery 自己的日志",
+                    startAction = { PreferenceIcon(Icons.Rounded.BugReport) },
+                    checked = "recovery" in settings.logs.kinds,
+                    onCheckedChange = { on ->
+                        actions.onEdit { it.copy(logs = it.logs.copy(kinds = it.logs.kinds.toggle("recovery", on))) }
+                    },
+                )
+                SwitchPreference(
+                    title = "内核日志",
+                    summary = "收 dmesg",
+                    startAction = { PreferenceIcon(Icons.Rounded.Memory) },
+                    checked = "kernel" in settings.logs.kinds,
+                    onCheckedChange = { on ->
+                        actions.onEdit { it.copy(logs = it.logs.copy(kinds = it.logs.kinds.toggle("kernel", on))) }
+                    },
+                )
             }
 
             // ---- 网络 ----
@@ -244,55 +364,63 @@ fun SkywardScreenMiuix(
                     ArrowValuePreference("网关", wlan.gateway, null, onClick = { showWlan = true })
                     ArrowValuePreference("DNS", wlan.dns, null, onClick = { showWlan = true })
                 }
-                if (showWlan) {
-                    Spacer(Modifier.height(8.dp))
-                    WlanStaticEditor(
-                        initial = wlan,
-                        onApply = { v ->
-                            actions.onEdit { it.copy(wlanStatic = v) }
-                            showWlan = false
-                        },
-                    )
+                AnimatedVisibility(
+                    visible = showWlan,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut(),
+                ) {
+                    Column {
+                        Spacer(Modifier.height(8.dp))
+                        WlanStaticEditor(
+                            initial = wlan,
+                            onApply = { v ->
+                                actions.onEdit { it.copy(wlanStatic = v) }
+                                showWlan = false
+                            },
+                        )
+                    }
                 }
             }
 
-            // ---- 备份 ----
+            // ---- 配置文件 ----
+            // 只剩「在不在」这一条：重新读取和导入都去掉了，进页面时本来
+            // 就会读一次，导入一份别人的 JSON 则容易把机器上的配置弄成
+            // 不适配这台机器的样子。
             if (has(Feature.Backup)) AppCard {
-                ArrowValuePreference(
-                    title = "配置文件",
-                    value = if (state.exists) "已存在" else "还没创建",
-                    icon = Icons.Rounded.Save,
+                // 备份哪些分区、存到哪，都在这里改；取值照 settings.rs 的
+                // PARTS 和 STORAGE / USB_DRIVE。
+                val parts = listOf("boot", "system", "data", "media", "modem")
+                val places = listOf("storage" to "内部存储", "usb_drive" to "U 盘")
+                val at = places.indexOfFirst { it.first == settings.backup.to }.coerceAtLeast(0)
+                OverlayDropdownPreference(
+                    title = "备份到",
+                    summary = places[at].second,
+                    startAction = { PreferenceIcon(Icons.Rounded.Save) },
+                    items = places.map { it.second },
+                    selectedIndex = at,
+                    onSelectedIndexChange = { actions.onEdit { it.copy(backup = it.backup.copy(to = places[it].first)) } },
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    TextButton(
-                        text = "重新读取",
-                        onClick = actions.onRefresh,
-                        modifier = Modifier.weight(1f),
-                    )
-                    TextButton(
-                        text = if (showImport) "收起导入" else "导入 JSON",
-                        onClick = { showImport = !showImport },
-                        modifier = Modifier.weight(1f),
+                parts.forEach { part ->
+                    SwitchPreference(
+                        title = part,
+                        checked = part in settings.backup.parts,
+                        onCheckedChange = { on ->
+                            actions.onEdit { it.copy(backup = it.backup.copy(parts = it.backup.parts.toggle(part, on))) }
+                        },
                     )
                 }
-                if (showImport) {
-                    Spacer(Modifier.height(8.dp))
-                    TextField(
-                        value = importText,
-                        onValueChange = { importText = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = "把导出的 JSON 贴在这里",
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    TextButton(
-                        text = "读入",
-                        onClick = { actions.onStageImport(importText) },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
+                SwitchPreference(
+                    title = "压缩",
+                    summary = "备份时压缩镜像",
+                    checked = settings.backup.compress,
+                    onCheckedChange = { on -> actions.onEdit { it.copy(backup = it.backup.copy(compress = on)) } },
+                )
+                SwitchPreference(
+                    title = "校验",
+                    summary = "备份后核对一遍",
+                    checked = settings.backup.verify,
+                    onCheckedChange = { on -> actions.onEdit { it.copy(backup = it.backup.copy(verify = on)) } },
+                )
             }
 
             // 出错时也在底部提示，不在顶上压一条红字：读配置失败时整页都没
@@ -423,6 +551,98 @@ private fun ChargeModePreference(current: String, onSelect: (String) -> Unit) {
         selectedIndex = modes.indexOfFirst { it.first == current }.coerceAtLeast(0),
         onSelectedIndexChange = { index -> onSelect(modes[index].first) },
     )
+}
+
+/**
+ * 语言。
+ *
+ * 只有三种，照 crates/skyward-ui/build.rs 里 `Lang::ALL` 的顺序：简体、
+ * 繁体、英文。文件里存的是 locale 名，不是 enum 序号。
+ *
+ * 「跟随系统」对应 `language: null`——recovery 于是说系统说的那种语言。
+ * 这跟存 `"zh-Hans"` 是两回事：后者把语言钉死了，系统换成英文它还是中文。
+ */
+@Composable
+private fun LanguagePreference(current: String?, onChange: (String?) -> Unit) {
+    val options = listOf(
+        null to "跟随系统",
+        "zh-Hans" to "简体中文",
+        "zh-Hant" to "繁體中文",
+        "en" to "English",
+    )
+    val index = options.indexOfFirst { it.first == current }.coerceAtLeast(0)
+    OverlayDropdownPreference(
+        title = "语言",
+        summary = options[index].second,
+        startAction = { PreferenceIcon(Icons.Rounded.Language) },
+        items = options.map { it.second },
+        selectedIndex = index,
+        onSelectedIndexChange = { onChange(options[it].first) },
+    )
+}
+
+/**
+ * 亮度。
+ *
+ * 用滑块不用加减按钮：亮度是连续量，一格一格点太慢，而 recovery 那边本来
+ * 也是拖的。值直接存 0..1 的浮点，和文件里的 brightness 一致，不做百分数
+ * 换算——换算会引入取整误差，写回去就和人设的不一样了。
+ */
+@Composable
+private fun BrightnessPreference(value: Float, onChange: (Float) -> Unit) {
+    // 拖的时候先只动本地状态，松手才写回 state：每动一像素都写一次会让整个
+    // 页面重组，滑起来发涩。
+    var dragging by remember(value) { mutableStateOf(value) }
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(text = "亮度", style = MiuixTheme.textStyles.body1)
+            Text(
+                text = "${(dragging * 100).roundToInt()}%",
+                style = MiuixTheme.textStyles.body1,
+                color = colorScheme.onSurfaceVariantSummary,
+            )
+        }
+        Slider(
+            value = dragging,
+            onValueChange = { dragging = it },
+            onValueChangeFinished = { onChange(dragging) },
+            // 10% 是 recovery 的亮度下限：再低屏幕就看不清了。
+            valueRange = 0.1f..1f,
+        )
+    }
+}
+
+/**
+ * 振动强度。
+ *
+ * 和亮度一样是 0..1 的连续量，用滑块。只有振动开着时才出现——关着的时候
+ * 拖它没有意义。
+ */
+@Composable
+private fun VibrationPreference(value: Float, onChange: (Float) -> Unit) {
+    var dragging by remember(value) { mutableStateOf(value) }
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(text = "振动强度", style = MiuixTheme.textStyles.body1)
+            Text(
+                text = "${(dragging * 100).roundToInt()}%",
+                style = MiuixTheme.textStyles.body1,
+                color = colorScheme.onSurfaceVariantSummary,
+            )
+        }
+        Slider(
+            value = dragging,
+            onValueChange = { dragging = it },
+            onValueChangeFinished = { onChange(dragging) },
+            valueRange = 0f..1f,
+        )
+    }
 }
 
 /**
