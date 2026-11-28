@@ -40,6 +40,7 @@ import com.tkexig.skyward.data.skyward.Feature
 import com.tkexig.skyward.data.skyward.SkywardConfig
 import com.tkexig.skyward.data.skyward.SkywardSettings
 import com.tkexig.skyward.ui.component.material.SegmentedColumn
+import com.tkexig.skyward.ui.component.material.SegmentedDropdownItem
 import com.tkexig.skyward.ui.component.material.SegmentedListItem
 import com.tkexig.skyward.ui.component.material.SegmentedSwitchItem
 
@@ -257,7 +258,7 @@ fun SkywardScreenMaterial(
                     summary = options[at].second,
                     items = options.map { it.second },
                     selectedIndex = at,
-                    onItemSelected = { actions.onEdit { it.copy(language = options[it].first) } },
+                    onItemSelected = { at2 -> actions.onEdit { it.copy(language = options[at2].first) } },
                 )
             }
         }
@@ -293,7 +294,7 @@ fun SkywardScreenMaterial(
                     summary = roots[at].second,
                     items = roots.map { it.second },
                     selectedIndex = at,
-                    onItemSelected = { actions.onEdit { it.copy(autoRoot = roots[it].first) } },
+                    onItemSelected = { i -> actions.onEdit { it.copy(autoRoot = roots[i].first) } },
                 )
             }
             if (has(Feature.Install)) {
@@ -330,7 +331,7 @@ fun SkywardScreenMaterial(
                     summary = places[at].second,
                     items = places.map { it.second },
                     selectedIndex = at,
-                    onItemSelected = { actions.onEdit { it.copy(logs = it.logs.copy(to = places[it].first)) } },
+                    onItemSelected = { i -> actions.onEdit { it.copy(logs = it.logs.copy(to = places[i].first)) } },
                 )
             }
             item {
@@ -397,9 +398,10 @@ fun SkywardScreenMaterial(
         }
 
         // ---- 备份 ----
+        // parts 放在外面：下面的 forEach 要在 item 之外展开成多条。
+        val backupParts = listOf("boot", "system", "data", "media", "modem")
         if (has(Feature.Backup)) SegmentedColumn(title = "配置备份") {
             item {
-                val parts = listOf("boot", "system", "data", "media", "modem")
                 val places = listOf("storage" to "内部存储", "usb_drive" to "U 盘")
                 val at = places.indexOfFirst { it.first == settings.backup.to }.coerceAtLeast(0)
                 SegmentedDropdownItem(
@@ -407,10 +409,10 @@ fun SkywardScreenMaterial(
                     summary = places[at].second,
                     items = places.map { it.second },
                     selectedIndex = at,
-                    onItemSelected = { actions.onEdit { it.copy(backup = it.backup.copy(to = places[it].first)) } },
+                    onItemSelected = { i -> actions.onEdit { it.copy(backup = it.backup.copy(to = places[i].first)) } },
                 )
             }
-            parts.forEach { part ->
+            backupParts.forEach { part ->
                 item {
                     SegmentedSwitchItem(
                         title = part,

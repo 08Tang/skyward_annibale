@@ -195,7 +195,7 @@ fun SkywardScreenMiuix(
             if (has(Feature.Language)) AppCard {
                 LanguagePreference(
                     current = settings.language,
-                    onChange = { actions.onEdit { it.copy(language = it) } },
+                    onChange = { locale -> actions.onEdit { it.copy(language = locale) } },
                 )
             }
 
@@ -293,7 +293,7 @@ fun SkywardScreenMiuix(
                     startAction = { PreferenceIcon(Icons.Rounded.Security) },
                     items = roots.map { it.second },
                     selectedIndex = at,
-                    onSelectedIndexChange = { actions.onEdit { it.copy(autoRoot = roots[it].first) } },
+                    onSelectedIndexChange = { i -> actions.onEdit { it.copy(autoRoot = roots[i].first) } },
                 )
                 if (has(Feature.Install)) {
                     SwitchPreference(
@@ -328,7 +328,7 @@ fun SkywardScreenMiuix(
                     startAction = { PreferenceIcon(Icons.Rounded.Description) },
                     items = places.map { it.second },
                     selectedIndex = at,
-                    onSelectedIndexChange = { actions.onEdit { it.copy(logs = it.logs.copy(to = places[it].first)) } },
+                    onSelectedIndexChange = { i -> actions.onEdit { it.copy(logs = it.logs.copy(to = places[i].first)) } },
                 )
                 SwitchPreference(
                     title = "Recovery 日志",
@@ -398,7 +398,7 @@ fun SkywardScreenMiuix(
                     startAction = { PreferenceIcon(Icons.Rounded.Save) },
                     items = places.map { it.second },
                     selectedIndex = at,
-                    onSelectedIndexChange = { actions.onEdit { it.copy(backup = it.backup.copy(to = places[it].first)) } },
+                    onSelectedIndexChange = { i -> actions.onEdit { it.copy(backup = it.backup.copy(to = places[i].first)) } },
                 )
                 parts.forEach { part ->
                     SwitchPreference(
