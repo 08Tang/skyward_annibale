@@ -23,15 +23,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Usb
-import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Brightness4
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.FlashOn
+import androidx.compose.material.icons.rounded.Swipe
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material.icons.rounded.SettingsBackupRestore
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.BugReport
@@ -231,7 +231,7 @@ fun SkywardScreenMiuix(
                     SwitchPreference(
                         title = "振动",
                         summary = "按键时振动",
-                        startAction = { PreferenceIcon(Icons.Rounded.Vibration) },
+                        startAction = { PreferenceIcon(Icons.Rounded.Swipe) },
                         checked = settings.vibrate,
                         onCheckedChange = { on -> actions.onEdit { it.copy(vibrate = on) } },
                     )
@@ -308,7 +308,7 @@ fun SkywardScreenMiuix(
                     SwitchPreference(
                         title = "保留 Recovery",
                         summary = "刷入后不覆盖原有的 recovery",
-                        startAction = { PreferenceIcon(Icons.Rounded.SettingsBackupRestore) },
+                        startAction = { PreferenceIcon(Icons.Rounded.History) },
                         checked = settings.install.keepRecovery,
                         onCheckedChange = { on ->
                             actions.onEdit { it.copy(install = it.install.copy(keepRecovery = on)) }
@@ -593,6 +593,7 @@ private fun BrightnessPreference(value: Float, onChange: (Float) -> Unit) {
     // 拖的时候先只动本地状态，松手才写回 state：每动一像素都写一次会让整个
     // 页面重组，滑起来发涩。
     var dragging by remember(value) { mutableStateOf(value) }
+    val colorScheme = MiuixTheme.colorScheme
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -624,6 +625,7 @@ private fun BrightnessPreference(value: Float, onChange: (Float) -> Unit) {
 @Composable
 private fun VibrationPreference(value: Float, onChange: (Float) -> Unit) {
     var dragging by remember(value) { mutableStateOf(value) }
+    val colorScheme = MiuixTheme.colorScheme
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
