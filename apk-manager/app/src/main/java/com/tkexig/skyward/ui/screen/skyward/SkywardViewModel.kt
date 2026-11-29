@@ -40,6 +40,13 @@ data class SkywardUiState(
     val knownDevices: List<SkywardDevice> = emptyList(),
     /** 这台机器的代号，认不出机型时显示，方便用户报适配。 */
     val codenameOfThisDevice: String = "",
+    /**
+     * 按代号自动认出来的机型，和用户选的那台无关。
+     *
+     * 「自动」那一行要显示这台机器的**机型名**（REDMI K90），不是代号
+     * （annibale）：代号是给机器看的，用户在页面上认的是机型。
+     */
+    val detectedDevice: SkywardDevice? = null,
 )
 
 class SkywardViewModel : ViewModel() {
@@ -58,14 +65,13 @@ class SkywardViewModel : ViewModel() {
             // 用户选过就用他选的，没选过才按代号自动认。
             val saved = withContext(Dispatchers.IO) { SkywardDevices.savedCodename(appContext) }
             val known = withContext(Dispatchers.IO) { SkywardDevices.all(appContext) }
-            val device = withContext(Dispatchers.IO) {
-                if (saved.isBlank()) SkywardDevices.current(appContext)
-                else known.firstOrNull { it.codename == saved }
-            }
+            val detected = withContext(Dispatchers.IO) { SkywardDevices.current(appContext) }
+            val device = if (saved.isBlank()) detected else known.firstOrNull { it.codename == saved }
             _uiState.update {
                 it.copy(
                     device = device,
                     knownDevices = known,
+                    detectedDevice = detected,
                     codenameOfThisDevice = SkywardDevices.deviceCodename(),
                 )
             }
@@ -127,6 +133,7 @@ class SkywardViewModel : ViewModel() {
     fun selectDevice(device: SkywardDevice?) {
         // 记住这次选择：下次打开还是这台机器。传 null 是「自动」，存空串。
         SkywardDevices.saveCodename(appContext, device?.codename.orEmpty())
+        AppLog.i("机型改为 ${device?.name ?: "自动"}（${device?.codename ?: "按代号识别"}）")
         _uiState.update { it.copy(device = device) }
     }
 

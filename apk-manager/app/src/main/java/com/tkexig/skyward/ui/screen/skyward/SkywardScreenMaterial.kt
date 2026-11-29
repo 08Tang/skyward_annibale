@@ -82,18 +82,38 @@ fun SkywardScreenMaterial(
         SegmentedColumn {
             item {
                 val device = state.device
-                SegmentedListItem(
-                    headlineContent = {
-                        Text(device?.name ?: "未适配的机型")
-                    },
-                    supportingContent = {
-                        if (device != null) {
-                            Text("${device.codename} · 适配 ${device.author}")
-                        } else {
+                val known = state.knownDevices
+                if (known.isEmpty()) {
+                    SegmentedListItem(
+                        headlineContent = { Text("未适配的机型") },
+                        supportingContent = {
                             Text("代号 ${state.codenameOfThisDevice.ifBlank { "未知" }}，配置项按通用处理")
-                        }
-                    },
-                )
+                        },
+                    )
+                } else {
+                    // 「自动」写机型名，不写代号；理由见 Miuix 版。
+                    val autoLabel = "自动（${state.detectedDevice?.name ?: state.codenameOfThisDevice.ifBlank { "未识别" }}）"
+                    val items = listOf(autoLabel) + known.map { it.name }
+                    val at = known.indexOfFirst { it.codename == device?.codename }
+                        .let { if (it < 0 || device?.codename == state.detectedDevice?.codename) 0 else it + 1 }
+                    SegmentedDropdownItem(
+                        title = "机型",
+                        summary = device?.name ?: "未适配",
+                        items = items,
+                        selectedIndex = at,
+                        onItemSelected = { index ->
+                            actions.onSelectDevice(if (index == 0) null else known[index - 1])
+                        },
+                    )
+                }
+            }
+            if (state.device != null) {
+                item {
+                    SegmentedListItem(
+                        headlineContent = { Text("适配者") },
+                        supportingContent = { Text(state.device.author) },
+                    )
+                }
             }
         }
 
