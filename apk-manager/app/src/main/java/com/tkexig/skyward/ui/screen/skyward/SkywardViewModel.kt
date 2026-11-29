@@ -47,6 +47,14 @@ data class SkywardUiState(
      * （annibale）：代号是给机器看的，用户在页面上认的是机型。
      */
     val detectedDevice: SkywardDevice? = null,
+    /**
+     * 机型是不是跟着代号自动认的。
+     *
+     * 下拉框的选中项要用它来判断，不能拿「当前机型和自动认出来的那台代号
+     * 一样」去推：用户手动选了本机那一项时两者本来就一样，会被误判成自动，
+     * 于是下拉框永远停在「自动」，看起来像选择没生效。
+     */
+    val deviceIsAutomatic: Boolean = true,
 )
 
 class SkywardViewModel : ViewModel() {
@@ -66,12 +74,17 @@ class SkywardViewModel : ViewModel() {
             val saved = withContext(Dispatchers.IO) { SkywardDevices.savedCodename(appContext) }
             val known = withContext(Dispatchers.IO) { SkywardDevices.all(appContext) }
             val detected = withContext(Dispatchers.IO) { SkywardDevices.current(appContext) }
-            val device = if (saved.isBlank()) detected else known.firstOrNull { it.codename == saved }
+            // 存下来的代号对不上任何机型时（老版本存过别名、或者机型文件被
+            // 删了），退回自动识别的结果。不退回的话页面会说「未适配」，而
+            // 这台机器其实认得好好的。
+            val picked = if (saved.isBlank()) null else known.firstOrNull { it.answersTo(saved) }
+            val device = picked ?: detected
             _uiState.update {
                 it.copy(
                     device = device,
                     knownDevices = known,
                     detectedDevice = detected,
+                    deviceIsAutomatic = picked == null,
                     codenameOfThisDevice = SkywardDevices.deviceCodename(),
                 )
             }
@@ -134,7 +147,12 @@ class SkywardViewModel : ViewModel() {
         // 记住这次选择：下次打开还是这台机器。传 null 是「自动」，存空串。
         SkywardDevices.saveCodename(appContext, device?.codename.orEmpty())
         AppLog.i("机型改为 ${device?.name ?: "自动"}（${device?.codename ?: "按代号识别"}）")
-        _uiState.update { it.copy(device = device) }
+        _uiState.update {
+            it.copy(
+                device = device ?: it.detectedDevice,
+                deviceIsAutomatic = device == null,
+            )
+        }
     }
 
     fun edit(transform: (SkywardSettings) -> SkywardSettings) {

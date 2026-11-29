@@ -94,8 +94,9 @@ fun SkywardScreenMaterial(
                     // 「自动」写机型名，不写代号；理由见 Miuix 版。
                     val autoLabel = "自动（${state.detectedDevice?.name ?: state.codenameOfThisDevice.ifBlank { "未识别" }}）"
                     val items = listOf(autoLabel) + known.map { it.name }
-                    val at = known.indexOfFirst { it.codename == device?.codename }
-                        .let { if (it < 0 || device?.codename == state.detectedDevice?.codename) 0 else it + 1 }
+                    // 只看「是不是自动」，理由见 Miuix 版。
+                    val at = if (state.deviceIsAutomatic) 0
+                             else known.indexOfFirst { it.codename == device?.codename } + 1
                     SegmentedDropdownItem(
                         title = "机型",
                         summary = device?.name ?: "未适配",

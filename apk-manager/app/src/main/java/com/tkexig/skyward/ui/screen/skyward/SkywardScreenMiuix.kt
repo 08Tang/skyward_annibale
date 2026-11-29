@@ -109,6 +109,7 @@ fun SkywardScreenMiuix(
                     current = current,
                     known = state.knownDevices,
                     detected = state.detectedDevice,
+                    isAutomatic = state.deviceIsAutomatic,
                     codename = state.codenameOfThisDevice,
                     onSelect = actions.onSelectDevice,
                 )
@@ -503,6 +504,7 @@ private fun DevicePicker(
     current: SkywardDevice?,
     known: List<SkywardDevice>,
     detected: SkywardDevice?,
+    isAutomatic: Boolean,
     codename: String,
     onSelect: (SkywardDevice?) -> Unit,
 ) {
@@ -519,11 +521,9 @@ private fun DevicePicker(
     // 认不出机型时退回到代号，那样至少还能报给做适配的人。
     val autoLabel = "自动（${detected?.name ?: codename.ifBlank { "未识别" }}）"
     val items = listOf(autoLabel) + known.map { it.name }
-    // 只有用户真的选过（存的代号和这台机器自动认出来的不一致）才落到那一
-    // 项上；否则停在「自动」。用 current 判断会出错：用户选了「自动」时
-    // current 也是自动认出来的那台，看起来就像他手动选过。
-    val selected = known.indexOfFirst { it.codename == current?.codename }
-        .let { if (it < 0 || current?.codename == detected?.codename) 0 else it + 1 }
+    // 选中项只看「是不是自动」。不能比代号：用户手动选了本机那一项时，它和
+    // 自动认出来的那台代号相同，会被判成自动，于是永远停在第一项。
+    val selected = if (isAutomatic) 0 else known.indexOfFirst { it.codename == current?.codename } + 1
 
     OverlayDropdownPreference(
         title = "机型",
