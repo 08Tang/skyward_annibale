@@ -462,7 +462,14 @@ fun MainScreen(
     val pagerMode = PagerInterceptionMode.entries.getOrElse(pagerInterceptionMode) {
         PagerInterceptionMode.Native
     }
-    val interceptPagerGestures = pagerMode == PagerInterceptionMode.CrossAxisInterceptor
+    val settledPage = mainPagerState.pagerState.settledPage
+    // Skyward 页（第 1 页）不参与横向手势拦截：那页有滑块，滑块拖的是
+    // 横向位移，被拦截了就完全拖不动。主题里 pagerInterceptionMode 设成
+    // CrossAxisInterceptor 之后，整页横向拖拽都会变成翻页，滑块因此失效；
+    // 在这一页让出去，代价是这页要翻页得点底栏。
+    val pageWithoutGestureInterception = 1
+    val interceptPagerGestures = pagerMode == PagerInterceptionMode.CrossAxisInterceptor &&
+        settledPage != pageWithoutGestureInterception
     var userScrollEnabled by remember(isFullFeatured) { mutableStateOf(isFullFeatured) }
 
     val enableNavigationBadge = LocalEnableNavigationBadge.current
@@ -500,7 +507,6 @@ fun MainScreen(
         drawContent()
     }
 
-    val settledPage = mainPagerState.pagerState.settledPage
     LaunchedEffect(settledPage) {
         onPageChanged(settledPage)
     }
@@ -523,7 +529,9 @@ fun MainScreen(
                         .pagerGestureOverride(
                             pagerState = mainPagerState.pagerState,
                             mode = pagerMode,
-                            enabled = userScrollEnabled,
+                            // 和下面的 pageNestedScrollConnection 一起看：
+                            // Skyward 页上不启用，否则那一页的滑块拖不动。
+                            enabled = userScrollEnabled && !interceptPagerGestures,
                         )
                         // Material always floats its bar, so only the glass/progressive band matters there.
                         .then(if (needsBottomBarBackdrop) Modifier.layerBackdrop(backdrop) else Modifier),
