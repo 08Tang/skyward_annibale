@@ -60,6 +60,7 @@ import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.basic.Slider
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -597,7 +598,7 @@ private fun BrightnessPreference(value: Float, onChange: (Float) -> Unit) {
     ArrowPreference(
         title = "亮度",
         summary = "Skyward Recovery 界面的亮度",
-        startAction = { PreferenceIcon(Icons.Rounded.Brightness) },
+        startAction = { PreferenceIcon(Icons.Rounded.Brightness4) },
         endActions = {
             Text(
                 text = "${(dragging * 100).roundToInt()}%",
@@ -781,7 +782,7 @@ private fun ArrowValuePreference(
     icon: ImageVector?,
     onClick: (() -> Unit)? = null,
 ) {
-    top.yukonga.miuix.kmp.preference.ArrowPreference(
+    ArrowPreference(
         title = title,
         summary = value.ifBlank { "—" },
         startAction = icon?.let { { PreferenceIcon(it) } },
