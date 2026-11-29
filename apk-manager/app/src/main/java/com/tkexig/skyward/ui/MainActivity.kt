@@ -41,7 +41,6 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults.flingBehavior
-import androidx.compose.foundation.pager.PagerDefaults.pageNestedScrollConnection
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -136,10 +135,8 @@ import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
 import top.yukonga.miuix.kmp.nav.transition.NavTransitions
 import top.yukonga.miuix.kmp.shader.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.PagerGestureNestedScrollConnection
 import top.yukonga.miuix.kmp.utils.PagerInterceptionMode
 import top.yukonga.miuix.kmp.utils.PagerNavigationSpringSpec
-import top.yukonga.miuix.kmp.utils.pagerGestureOverride
 import androidx.core.graphics.drawable.toDrawable
 import com.tkexig.skyward.R
 
@@ -437,7 +434,11 @@ val LocalMainPagerState = staticCompositionLocalOf<MainPagerState> { error("Loca
 @Composable
 fun MainScreen(
     initialPage: Int = 0,
-    pagerInterceptionMode: Int = PagerInterceptionMode.CrossAxisInterceptor.ordinal,
+    /**
+     * 保留这个参数只是为了让调用方不用改：左右滑动翻页已经关掉了（见下面
+     * `userScrollEnabled = false`），它现在不影响任何行为。
+     */
+    @Suppress("UNUSED_PARAMETER") pagerInterceptionMode: Int = PagerInterceptionMode.CrossAxisInterceptor.ordinal,
     onPageChanged: (Int) -> Unit = {},
 ) {
     val navController = LocalNavigator.current
@@ -459,11 +460,6 @@ fun MainScreen(
         }
     }
     val isFullFeatured = Natives.isFullFeatured()
-    val pagerMode = PagerInterceptionMode.entries.getOrElse(pagerInterceptionMode) {
-        PagerInterceptionMode.Native
-    }
-    val interceptPagerGestures = pagerMode == PagerInterceptionMode.CrossAxisInterceptor
-    var userScrollEnabled by remember(isFullFeatured) { mutableStateOf(isFullFeatured) }
 
     val enableNavigationBadge = LocalEnableNavigationBadge.current
     val badgeEnabled = enableNavigationBadge && isFullFeatured
@@ -519,26 +515,18 @@ fun MainScreen(
         val pagerContent = @Composable { bottomInnerPadding: Dp ->
             Box(modifier = if (blurBackdrop != null) Modifier.layerBackdrop(blurBackdrop) else Modifier) {
                 HorizontalPager(
+                    // 不再挂 pagerGestureOverride：那一层会把页面里的横向拖拽
+                    // 解释成翻页，滑块（亮度、振动强度）就完全收不到手势。
+                    // 翻页改成只走底栏，见下面的 userScrollEnabled。
                     modifier = Modifier
-                        .pagerGestureOverride(
-                            pagerState = mainPagerState.pagerState,
-                            mode = pagerMode,
-                            enabled = userScrollEnabled,
-                        )
                         // Material always floats its bar, so only the glass/progressive band matters there.
                         .then(if (needsBottomBarBackdrop) Modifier.layerBackdrop(backdrop) else Modifier),
                     state = mainPagerState.pagerState,
                     beyondViewportPageCount = if (contentReady) 3 else 0,
                     overscrollEffect = null,
-                    userScrollEnabled = userScrollEnabled && !interceptPagerGestures,
-                    pageNestedScrollConnection = if (interceptPagerGestures) {
-                        PagerGestureNestedScrollConnection
-                    } else {
-                        pageNestedScrollConnection(
-                            state = mainPagerState.pagerState,
-                            orientation = androidx.compose.foundation.gestures.Orientation.Horizontal,
-                        )
-                    },
+                    // 左右滑动不再翻页：滑块拖的是横向位移，只要 pager 还认
+                    // 手势，它就会先抢走，滑块永远拖不动。翻页只走底栏。
+                    userScrollEnabled = false,
                     flingBehavior = flingBehavior(
                         state = mainPagerState.pagerState,
                         snapAnimationSpec = PagerNavigationSpringSpec,
