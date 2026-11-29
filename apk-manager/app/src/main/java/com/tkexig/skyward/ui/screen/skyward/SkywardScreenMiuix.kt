@@ -52,7 +52,6 @@ import com.tkexig.skyward.data.skyward.SkywardDevice
 import com.tkexig.skyward.data.skyward.SkywardSettings
 import com.tkexig.skyward.ui.component.miuix.AppCard
 import com.tkexig.skyward.ui.component.miuix.AppScaffold
-import com.tkexig.skyward.ui.component.miuix.modifier.blockHorizontalNestedScroll
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
@@ -592,29 +591,30 @@ private fun BrightnessPreference(value: Float, onChange: (Float) -> Unit) {
     // 页面重组，滑起来发涩。
     var dragging by remember(value) { mutableStateOf(value) }
     val colorScheme = MiuixTheme.colorScheme
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(text = "亮度", style = MiuixTheme.textStyles.body1)
+    // 照「交互手势」里页面缩放那个滑块的写法：滑块放在 ArrowPreference 的
+    // bottomAction 里。那个滑块在主题开着 CrossAxisInterceptor 时也能拖，
+    // 而这个页面的滑块拖不动——差别不在 Slider 的参数，在它外面这层容器。
+    ArrowPreference(
+        title = "亮度",
+        summary = "Skyward Recovery 界面的亮度",
+        startAction = { PreferenceIcon(Icons.Rounded.Brightness) },
+        endActions = {
             Text(
                 text = "${(dragging * 100).roundToInt()}%",
-                style = MiuixTheme.textStyles.body1,
-                color = colorScheme.onSurfaceVariantSummary,
+                color = colorScheme.onSurfaceVariantActions,
             )
-        }
-        Slider(
-            value = dragging,
-            onValueChange = { dragging = it },
-            onValueChangeFinished = { onChange(dragging) },
-            // 10% 是 recovery 的亮度下限：再低屏幕就看不清了。
-            valueRange = 0.1f..1f,
-            // 主题开了 CrossAxisInterceptor 时，pager 会把横向拖拽当成翻页，
-            // 滑块就拖不动；这一块自己吃掉横向拖拽。
-            modifier = Modifier.blockHorizontalNestedScroll(),
-        )
-    }
+        },
+        onClick = {},
+        bottomAction = {
+            Slider(
+                value = dragging,
+                onValueChange = { dragging = it },
+                onValueChangeFinished = { onChange(dragging) },
+                // 10% 是 recovery 的亮度下限：再低屏幕就看不清了。
+                valueRange = 0.1f..1f,
+            )
+        },
+    )
 }
 
 /**
@@ -627,26 +627,27 @@ private fun BrightnessPreference(value: Float, onChange: (Float) -> Unit) {
 private fun VibrationPreference(value: Float, onChange: (Float) -> Unit) {
     var dragging by remember(value) { mutableStateOf(value) }
     val colorScheme = MiuixTheme.colorScheme
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(text = "振动强度", style = MiuixTheme.textStyles.body1)
+    // 和亮度一样放进 bottomAction，理由见 BrightnessPreference。
+    ArrowPreference(
+        title = "振动强度",
+        summary = "按键时振动的力度",
+        startAction = { PreferenceIcon(Icons.Rounded.Swipe) },
+        endActions = {
             Text(
                 text = "${(dragging * 100).roundToInt()}%",
-                style = MiuixTheme.textStyles.body1,
-                color = colorScheme.onSurfaceVariantSummary,
+                color = colorScheme.onSurfaceVariantActions,
             )
-        }
-        Slider(
-            value = dragging,
-            onValueChange = { dragging = it },
-            onValueChangeFinished = { onChange(dragging) },
-            valueRange = 0f..1f,
-            modifier = Modifier.blockHorizontalNestedScroll(),
-        )
-    }
+        },
+        onClick = {},
+        bottomAction = {
+            Slider(
+                value = dragging,
+                onValueChange = { dragging = it },
+                onValueChangeFinished = { onChange(dragging) },
+                valueRange = 0f..1f,
+            )
+        },
+    )
 }
 
 /**
