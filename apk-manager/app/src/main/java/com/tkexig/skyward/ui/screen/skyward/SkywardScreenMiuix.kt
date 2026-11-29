@@ -6,16 +6,13 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.add
-import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -55,6 +52,7 @@ import com.tkexig.skyward.data.skyward.SkywardDevice
 import com.tkexig.skyward.data.skyward.SkywardSettings
 import com.tkexig.skyward.ui.component.miuix.AppCard
 import com.tkexig.skyward.ui.component.miuix.AppScaffold
+import com.tkexig.skyward.ui.component.miuix.modifier.consumeHorizontalDrags
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
@@ -86,19 +84,19 @@ fun SkywardScreenMiuix(
     var showWlan by remember { mutableStateOf(false) }
     var showTimeZone by remember { mutableStateOf(false) }
 
-    // 这一页没有 topBar，状态栏的区域就得自己让开：不给 windowInsets 的话
-    // 第一张卡会钻到通知栏底下。
-    AppScaffold(
-        contentWindowInsets = WindowInsets.systemBars
-            .add(WindowInsets.displayCutout)
-            .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-    ) { innerPadding ->
+    // 这一页没有 topBar，状态栏的区域得自己让开。
+    //
+    // 用 statusBarsPadding() 而不是 AppScaffold 的 contentWindowInsets：
+    // 这一页活在 MainActivity 的 pager 里，外层 Scaffold 已经把 top inset
+    // 算掉了，内层再要一次拿到的是 0，第一张卡就压在通知栏底下。Material
+    // 版一直是这么写的，两版现在一致。
+    AppScaffold { _ ->
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(scrollState)
-                .padding(horizontal = 16.dp)
-                .padding(top = innerPadding.calculateTopPadding()),
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Spacer(Modifier.height(8.dp))
@@ -612,6 +610,9 @@ private fun BrightnessPreference(value: Float, onChange: (Float) -> Unit) {
             onValueChangeFinished = { onChange(dragging) },
             // 10% 是 recovery 的亮度下限：再低屏幕就看不清了。
             valueRange = 0.1f..1f,
+            // 主题开了 CrossAxisInterceptor 时，pager 会把横向拖拽当成翻页，
+            // 滑块就拖不动；这一块自己吃掉横向拖拽。
+            modifier = Modifier.consumeHorizontalDrags(),
         )
     }
 }
@@ -643,6 +644,7 @@ private fun VibrationPreference(value: Float, onChange: (Float) -> Unit) {
             onValueChange = { dragging = it },
             onValueChangeFinished = { onChange(dragging) },
             valueRange = 0f..1f,
+            modifier = Modifier.consumeHorizontalDrags(),
         )
     }
 }

@@ -40,6 +40,7 @@ import com.tkexig.skyward.data.skyward.Feature
 import com.tkexig.skyward.data.skyward.SkywardConfig
 import com.tkexig.skyward.data.skyward.SkywardSettings
 import com.tkexig.skyward.ui.component.material.SegmentedColumn
+import com.tkexig.skyward.ui.component.miuix.modifier.consumeHorizontalDrags
 import com.tkexig.skyward.ui.component.material.SegmentedDropdownItem
 import com.tkexig.skyward.ui.component.material.SegmentedListItem
 import com.tkexig.skyward.ui.component.material.SegmentedSwitchItem
@@ -498,6 +499,9 @@ private fun SliderItem(
             onValueChange = { dragging = it },
             onValueChangeFinished = { onChange(dragging) },
             valueRange = range,
+            // 主题开了 CrossAxisInterceptor 时 pager 会抢横向拖拽，滑块就
+            // 拖不动；这一块自己吃掉。
+            modifier = Modifier.consumeHorizontalDrags(),
         )
     }
 }
