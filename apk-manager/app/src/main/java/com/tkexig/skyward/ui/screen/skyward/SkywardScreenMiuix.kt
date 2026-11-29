@@ -53,7 +53,6 @@ import com.tkexig.skyward.data.skyward.SkywardSettings
 import com.tkexig.skyward.ui.component.miuix.AppCard
 import com.tkexig.skyward.ui.component.miuix.AppScaffold
 import com.tkexig.skyward.ui.component.miuix.modifier.blockHorizontalNestedScroll
-import com.tkexig.skyward.ui.component.miuix.modifier.consumeHorizontalDrags
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
@@ -611,11 +610,9 @@ private fun BrightnessPreference(value: Float, onChange: (Float) -> Unit) {
             onValueChangeFinished = { onChange(dragging) },
             // 10% 是 recovery 的亮度下限：再低屏幕就看不清了。
             valueRange = 0.1f..1f,
-            // 主题开了 CrossAxisInterceptor 时，pager 从嵌套滚动里读到横向
-            // 位移就翻页，滑块拖不动；这一层把横向偏移截住。
-            modifier = Modifier
-                .consumeHorizontalDrags()
-                .blockHorizontalNestedScroll(),
+            // 主题开了 CrossAxisInterceptor 时，pager 会把横向拖拽当成翻页，
+            // 滑块就拖不动；这一块自己吃掉横向拖拽。
+            modifier = Modifier.blockHorizontalNestedScroll(),
         )
     }
 }
@@ -647,9 +644,7 @@ private fun VibrationPreference(value: Float, onChange: (Float) -> Unit) {
             onValueChange = { dragging = it },
             onValueChangeFinished = { onChange(dragging) },
             valueRange = 0f..1f,
-            modifier = Modifier
-                .consumeHorizontalDrags()
-                .blockHorizontalNestedScroll(),
+            modifier = Modifier.blockHorizontalNestedScroll(),
         )
     }
 }
